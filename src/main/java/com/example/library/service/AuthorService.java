@@ -2,10 +2,12 @@ package com.example.library.service;
 
 import com.example.library.dto.AuthorRequest;
 import com.example.library.dto.AuthorResponse;
+import com.example.library.exception.BusinessRuleException;
 import com.example.library.exception.ResourceNotFoundException;
 import com.example.library.mapper.AuthorMapper;
 import com.example.library.model.Author;
 import com.example.library.repository.AuthorRepository;
+import com.example.library.repository.BookRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -17,11 +19,15 @@ public class AuthorService {
     // final: assigned once in the constructor, never changed
     private final AuthorRepository authorRepository;
     private final AuthorMapper authorMapper;
+    private final BookRepository bookRepository;
 
     // Constructor injection: Spring sees the only constructor and passes in
     // the repository and mapper beans automatically (no @Autowired needed)
-    public AuthorService(AuthorRepository authorRepository, AuthorMapper authorMapper) {
+    public AuthorService(AuthorRepository authorRepository,
+                         BookRepository bookRepository,
+                         AuthorMapper authorMapper) {
         this.authorRepository = authorRepository;
+        this.bookRepository = bookRepository;
         this.authorMapper = authorMapper;
     }
 
@@ -57,10 +63,20 @@ public class AuthorService {
         return authorMapper.toResponse(savedAuthor);
     }
 
-    // DELETE an author
+    // DELETE an author (only if they have no books)
     @Transactional
     public void deleteAuthor(Long id) {
-        Author author = findAuthorOrThrow(id);
+        Author author = findAuthorOrThrow(id);   // 404 if the author doesn't exist
+
+        // Business rule: an author who still has books can't be deleted.
+        // Checked here for a clear 409; the DB foreign key is the backup.
+        long bookCount = bookRepository.countByAuthorId(id);
+        if (bookCount > 0) {
+            throw new BusinessRuleException(
+                    "Cannot delete author with id " + id + ": they still have " + bookCount + " book(s). "
+                            + "Delete or reassign the books first.");
+        }
+
         authorRepository.delete(author);
     }
 

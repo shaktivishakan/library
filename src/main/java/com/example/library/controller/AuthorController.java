@@ -3,6 +3,7 @@ package com.example.library.controller;
 import com.example.library.dto.AuthorRequest;
 import com.example.library.dto.AuthorResponse;
 import com.example.library.service.AuthorService;
+import jakarta.validation.Valid;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -34,7 +35,7 @@ public class AuthorController {
     // @RequestBody: Jackson converts the JSON body into an AuthorRequest.
     // ResponseEntity lets us choose the status code: 201 Created for a new resource.
     @PostMapping
-    public ResponseEntity<AuthorResponse> createAuthor(@RequestBody AuthorRequest request) {
+    public ResponseEntity<AuthorResponse> createAuthor(@Valid @RequestBody AuthorRequest request) {
         AuthorResponse response = authorService.createAuthor(request);
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
@@ -55,7 +56,7 @@ public class AuthorController {
     // PUT /api/authors/5
     // Needs both: the id from the URL, and the new data from the body.
     @PutMapping("/{id}")
-    public ResponseEntity<AuthorResponse> updateAuthor(@PathVariable Long id,
+    public ResponseEntity<AuthorResponse> updateAuthor(@Valid @PathVariable Long id,
                                                        @RequestBody AuthorRequest request) {
         return ResponseEntity.ok(authorService.updateAuthor(id, request));
     }
