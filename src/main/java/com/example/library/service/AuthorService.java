@@ -2,12 +2,15 @@ package com.example.library.service;
 
 import com.example.library.dto.AuthorRequest;
 import com.example.library.dto.AuthorResponse;
+import com.example.library.dto.PageResponse;
 import com.example.library.exception.BusinessRuleException;
 import com.example.library.exception.ResourceNotFoundException;
 import com.example.library.mapper.AuthorMapper;
 import com.example.library.model.Author;
 import com.example.library.repository.AuthorRepository;
 import com.example.library.repository.BookRepository;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -45,13 +48,17 @@ public class AuthorService {
         return authorMapper.toResponse(findAuthorOrThrow(id));
     }
 
-    // GET all authors
+    // AuthorService: replaces the old getAllAuthors()
     @Transactional(readOnly = true)
-    public List<AuthorResponse> getAllAuthors() {
-        return authorRepository.findAll()
-                .stream()
-                .map(authorMapper::toResponse)   // convert each Author → AuthorResponse
-                .toList();
+    public PageResponse<AuthorResponse> getAllAuthors(Pageable pageable) {
+        // Paged SELECT on authors + a COUNT query (inherited from JpaRepository)
+        Page<Author> authors = authorRepository.findAll(pageable);
+
+        // Convert each Author → AuthorResponse; page info (totals etc.) is kept
+        Page<AuthorResponse> responses = authors.map(authorMapper::toResponse);
+
+        // Wrap in our own stable JSON shape
+        return PageResponse.from(responses);
     }
 
     // PUT: update an existing author

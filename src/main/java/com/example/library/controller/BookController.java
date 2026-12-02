@@ -2,8 +2,11 @@ package com.example.library.controller;
 
 import com.example.library.dto.BookRequest;
 import com.example.library.dto.BookResponse;
+import com.example.library.dto.PageResponse;
 import com.example.library.service.BookService;
 import jakarta.validation.Valid;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -14,6 +17,7 @@ import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
+
 
 import java.util.List;
 
@@ -45,11 +49,16 @@ public class BookController {
         return ResponseEntity.ok(bookService.getBookById(id));
     }
 
-    // GET /api/books → 200 OK (list)
-    @GetMapping
-    public ResponseEntity<List<BookResponse>> getAllBooks() {
-        return ResponseEntity.ok(bookService.getAllBooks());
-    }
+    // GET /api/books?page=0&size=10&sort=title,asc
+    // Spring builds the Pageable automatically from the query parameters.
+    // @PageableDefault: used when the client doesn't send them,
+    // so plain GET /api/books → page 0, 10 books, sorted by title.
+        @GetMapping
+        public ResponseEntity<PageResponse<BookResponse>> getAllBooks(
+                @PageableDefault(size = 10, sort = "title") Pageable pageable)
+        {
+            return ResponseEntity.ok(bookService.getAllBooks(pageable));
+        }
 
     // PUT /api/books/{id} → 200 OK
     // id from the URL = which book; body = its new data (can include a different authorId)

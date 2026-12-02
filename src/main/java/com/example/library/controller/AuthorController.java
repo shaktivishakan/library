@@ -2,8 +2,13 @@ package com.example.library.controller;
 
 import com.example.library.dto.AuthorRequest;
 import com.example.library.dto.AuthorResponse;
+import com.example.library.dto.BookResponse;
+import com.example.library.dto.PageResponse;
 import com.example.library.service.AuthorService;
+import com.example.library.service.BookService;
 import jakarta.validation.Valid;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.web.PageableDefault;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -26,9 +31,11 @@ public class AuthorController {
 
     private final AuthorService authorService;
 
-    // Constructor injection, same as in the services
-    public AuthorController(AuthorService authorService) {
+    private final BookService bookService;   // NEW: this controller also serves an author's books
+
+    public AuthorController(AuthorService authorService, BookService bookService) {
         this.authorService = authorService;
+        this.bookService = bookService;
     }
 
     // POST /api/authors
@@ -47,10 +54,13 @@ public class AuthorController {
         return ResponseEntity.ok(authorService.getAuthorById(id));   // ok() = 200
     }
 
-    // GET /api/authors
+    // AuthorController: replaces the old getAllAuthors()
+    // GET /api/authors?page=0&size=10&sort=name,asc
+    // Without parameters: page 0, 10 authors, sorted by name A→Z
     @GetMapping
-    public ResponseEntity<List<AuthorResponse>> getAllAuthors() {
-        return ResponseEntity.ok(authorService.getAllAuthors());
+    public ResponseEntity<PageResponse<AuthorResponse>> getAllAuthors(
+            @PageableDefault(size = 10, sort = "name") Pageable pageable) {
+        return ResponseEntity.ok(authorService.getAllAuthors(pageable));
     }
 
     // PUT /api/authors/5
@@ -68,5 +78,15 @@ public class AuthorController {
     public ResponseEntity<Void> deleteAuthor(@PathVariable Long id) {
         authorService.deleteAuthor(id);
         return ResponseEntity.noContent().build();
+    }
+
+    // GET /api/authors/{id}/books?page=0&size=10&sort=title
+// Lives here because the URL is under /api/authors;
+// the work is done by BookService because the result is books.
+    @GetMapping("/{id}/books")
+    public ResponseEntity<PageResponse<BookResponse>> getBooksByAuthor(
+            @PathVariable Long id,
+            @PageableDefault(size = 10, sort = "title") Pageable pageable) {
+        return ResponseEntity.ok(bookService.getBooksByAuthor(id, pageable));
     }
 }

@@ -2,6 +2,7 @@ package com.example.library.service;
 
 import com.example.library.dto.BookRequest;
 import com.example.library.dto.BookResponse;
+import com.example.library.dto.PageResponse;
 import com.example.library.exception.DuplicateResourceException;
 import com.example.library.exception.ResourceNotFoundException;
 import com.example.library.mapper.BookMapper;
@@ -9,9 +10,11 @@ import com.example.library.model.Author;
 import com.example.library.model.Book;
 import com.example.library.repository.AuthorRepository;
 import com.example.library.repository.BookRepository;
+import org.springframework.data.domain.Page;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
+import org.springframework.data.domain.Pageable;
 import java.util.List;
 
 @Service   // Spring bean holding the business logic for books
@@ -68,16 +71,19 @@ public class BookService {
         return bookMapper.toResponse(findBookOrThrow(id));
     }
 
-    // GET all books
+    // GET all books, one page at a time
     @Transactional(readOnly = true)
-    public List<BookResponse> getAllBooks() {
-        // Watch the console when you call this in 3d: for each book whose author
-        // isn't loaded yet, Hibernate runs another SELECT on authors.
-        // That's the famous "N+1 query problem"; we'll fix it in a later phase.
-        return bookRepository.findAll()
-                .stream()
-                .map(bookMapper::toResponse)
-                .toList();
+    public PageResponse<BookResponse> getAllBooks(Pageable pageable) {
+        // findAll(Pageable) is inherited from JpaRepository:
+        // runs the paged SELECT (ORDER BY + OFFSET/LIMIT) and a COUNT query.
+        Page<Book> books = bookRepository.findAll(pageable);
+
+        // Page has its own map(): converts each item AND keeps the page info
+        // (totals, page number). Mapping happens inside the transaction,
+        // so the LAZY author can still be loaded for authorName.
+        Page<BookResponse> responses = books.map(bookMapper::toResponse);
+
+        return PageResponse.from(responses);
     }
 
     // PUT: update an existing book (can also move it to a different author)
@@ -122,5 +128,22 @@ public class BookService {
     private Author findAuthorOrThrow(Long authorId) {
         return authorRepository.findById(authorId)
                 .orElseThrow(() -> new ResourceNotFoundException("Author not found with id: " + authorId));
+    }
+
+    // GET one author's books, one page at a time
+    @Transactional(readOnly = true)
+    public PageResponse<BookResponse> getBooksByAuthor(Long authorId, Pageable pageable) {
+
+        // Check the author exists first. Without this, a missing author (id 99)
+        // would just return an EMPTY page, which looks like "this author has no books".
+        // The client deserves to know the author itself doesn't exist → 404.
+        if (!authorRepository.existsById(authorId)) {
+            throw new ResourceNotFoundException("Author not found with id: " + authorId);
+        }
+
+        // SELECT ... FROM books WHERE author_id = ? ORDER BY ... OFFSET ... + COUNT query
+        Page<Book> books = bookRepository.findByAuthorId(authorId, pageable);
+
+        return PageResponse.from(books.map(bookMapper::toResponse));
     }
 }

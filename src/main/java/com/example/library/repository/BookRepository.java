@@ -1,6 +1,8 @@
 package com.example.library.repository;
 
 import com.example.library.model.Book;
+import org.springframework.data.domain.Page;
+import org.springframework.data.domain.Pageable;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.stereotype.Repository;
 
@@ -20,4 +22,9 @@ public interface BookRepository extends JpaRepository<Book, Long> {
     // countBy + Author + Id → Spring Data follows Book.author, then Author.id.
     // SQL: SELECT COUNT(*) FROM books WHERE author_id = ?
     long countByAuthorId(Long authorId);
+
+    // Derived query through the relationship, with paging:
+    // findBy + Author + Id → WHERE author_id = ?
+    // The Pageable parameter adds ORDER BY + OFFSET/LIMIT, and Page<> adds a COUNT query.
+        Page<Book> findByAuthorId(Long authorId, Pageable pageable);
 }
