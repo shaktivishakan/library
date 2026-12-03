@@ -86,4 +86,29 @@ public class LoanService {
 
         return loanMapper.toResponse(savedLoan);
     }
+
+    // Return a borrowed book.
+// The loan is NOT deleted: it's kept as history, with returnedOn filled in.
+    @Transactional
+    public LoanResponse returnBook(Long loanId) {
+
+        // Rule 1: the loan must exist (404 otherwise)
+        Loan loan = loanRepository.findById(loanId)
+                .orElseThrow(() -> new ResourceNotFoundException("Loan not found with id: " + loanId));
+
+        // Rule 2: can't return the same loan twice (409)
+        if (loan.isReturned()) {
+            throw new BusinessRuleException(
+                    "Loan " + loanId + " was already returned on " + loan.getReturnedOn());
+        }
+
+        // Record the return through the entity's own method.
+        // markReturned() is the ONLY way returnedOn can change (Loan has no setters).
+        loan.markReturned(LocalDate.now());
+
+        // returnedOn changed → id is present → Hibernate runs an UPDATE
+        Loan savedLoan = loanRepository.save(loan);
+
+        return loanMapper.toResponse(savedLoan);
+    }
 }
